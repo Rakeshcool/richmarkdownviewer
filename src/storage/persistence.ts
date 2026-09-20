@@ -18,6 +18,13 @@ export interface PersistedState {
   theme?: { mode: 'light' | 'dark' | 'system' };
   expandedFolders?: string[];
   recentFiles?: unknown[];
+  bookmarks?: unknown[];
+  tabs?: unknown[];
+  activeTabId?: string | null;
+  viewMode?: 'read' | 'edit' | 'split';
+  autoSave?: boolean;
+  fontScale?: number;
+  lastWorkspace?: unknown;
 }
 
 function isTauri(): boolean {

@@ -54,3 +54,38 @@ export function normalizePath(path: string): string {
 export function getDisplayPath(path: string): string {
   return normalizePath(path);
 }
+
+/**
+ * Resolve a relative Markdown link (`./sub/other.md`, `../x.md`, `other.md`)
+ * against the path of the document containing the link.
+ * Returns null for non-relative links (http, anchors, mailto).
+ */
+export function resolveRelativePath(currentPath: string, href: string): string | null {
+  if (!href) return null;
+  const lower = href.toLowerCase();
+  if (
+    lower.startsWith('http://') ||
+    lower.startsWith('https://') ||
+    lower.startsWith('mailto:') ||
+    href.startsWith('#')
+  ) {
+    return null;
+  }
+  // Strip anchor/query from the target
+  const clean = href.split('#')[0].split('?')[0];
+  if (!clean) return null;
+
+  const dirParts = normalizePath(currentPath).split('/').slice(0, -1);
+  const segments = normalizePath(clean).split('/');
+
+  for (const seg of segments) {
+    if (seg === '' || seg === '.') continue;
+    if (seg === '..') {
+      if (dirParts.length > 0) dirParts.pop();
+      continue;
+    }
+    dirParts.push(seg);
+  }
+  const resolved = dirParts.join('/');
+  return resolved || null;
+}

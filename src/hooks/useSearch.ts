@@ -102,7 +102,8 @@ export function useSearch() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'p') {
+      // Content search moved to Ctrl+Shift+F; Ctrl+P is the quick switcher
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
         e.preventDefault();
         toggleSearch();
       }

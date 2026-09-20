@@ -48,7 +48,22 @@ export interface Theme {
 
 export type WorkspaceState = 'empty' | 'file' | 'folder';
 
-export type ViewMode = 'read' | 'edit';
+export interface Bookmark {
+  name: string;
+  path: string;
+  addedAt: number;
+  /** Snapshot so bookmarked files stay openable without filesystem access */
+  content?: string;
+}
+
+export interface LastWorkspace {
+  type: 'file' | 'folder';
+  name: string;
+  /** Absolute folder path (desktop only) so the workspace can be rescanned on startup */
+  path?: string;
+}
+
+export type ViewMode = 'read' | 'edit' | 'split';
 
 export interface AppState {
   workspace: WorkspaceState;
@@ -65,6 +80,15 @@ export interface AppState {
   showOutline: boolean;
   outlineVisible: boolean;
   viewMode: ViewMode;
+  bookmarks: Bookmark[];
+  autoSave: boolean;
+  fontScale: number;
+  showQuickSwitcher: boolean;
+  showCommandPalette: boolean;
+  navStack: string[];
+  navIndex: number;
+  lastWorkspace: LastWorkspace | null;
+  toast: string | null;
 }
 
 export interface RecentFile {

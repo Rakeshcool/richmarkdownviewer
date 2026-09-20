@@ -5,6 +5,7 @@ A browser-based, desktop-like Markdown reader that opens local files and folders
 ## Features
 
 - **Local-first** — open `.md` files or entire folders via the File System Access API
+- **Drag & drop** — drop `.md` / `.markdown` files anywhere in the window to open them as tabs (desktop app and browser); dropped files are recorded in history and their edits save back to disk
 - **ChatGPT-style rendering** — headings, lists, tables, code blocks with syntax highlighting, math, images, and more
 - **Syntax highlighting** — powered by Shiki
 - **Math support** — inline and block LaTeX via KaTeX

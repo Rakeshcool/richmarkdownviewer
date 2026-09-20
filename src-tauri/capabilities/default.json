@@ -7,6 +7,17 @@
   ],
   "permissions": [
     "core:default",
-    "store:default"
+    "core:event:default",
+    "store:default",
+    "fs:default",
+    "dialog:default",
+    {
+      "identifier": "fs:allow-read-text-file",
+      "allow": [{ "path": "**" }]
+    },
+    {
+      "identifier": "fs:allow-read-dir",
+      "allow": [{ "path": "**" }]
+    }
   ]
 }

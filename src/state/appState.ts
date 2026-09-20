@@ -1,11 +1,18 @@
 import { create } from 'zustand';
-import type { Tab, FileNode, Theme, RecentFile, SearchResult, WorkspaceState, ViewMode } from '../types';
+import type {
+  Tab, FileNode, Theme, RecentFile, SearchResult, WorkspaceState, ViewMode,
+  Bookmark, LastWorkspace,
+} from '../types';
 import { loadPersisted, persistState, flushPersist } from '../storage/persistence';
+import { findFileByPath } from '../filesystem/fileSystem';
 
 /** Maximum number of history entries kept */
 const MAX_HISTORY = 30;
 /** Max characters of content stored per history entry (~50 KB cap) */
 const MAX_HISTORY_CONTENT_CHARS = 50_000;
+const MAX_BOOKMARKS = 50;
+const MIN_FONT_SCALE = 0.8;
+const MAX_FONT_SCALE = 1.6;
 
 interface AppState {
   // Workspace
@@ -15,6 +22,8 @@ interface AppState {
   setFileTree: (tree: FileNode[]) => void;
   workspaceName: string;
   setWorkspaceName: (name: string) => void;
+  lastWorkspace: LastWorkspace | null;
+  setLastWorkspace: (ws: LastWorkspace | null) => void;
 
   // Tabs
   tabs: Tab[];
@@ -23,6 +32,9 @@ interface AppState {
   closeTab: (tabId: string) => void;
   setActiveTab: (tabId: string) => void;
   updateScrollPosition: (tabId: string, position: number) => void;
+  restoreTabs: (tabs: Tab[], activeTabId: string | null) => void;
+  relinkTabs: (files: FileNode[]) => void;
+  applyExternalChange: (path: string, content: string) => void;
 
   // Sidebar
   sidebarExpanded: boolean;
@@ -40,6 +52,19 @@ interface AppState {
   recentFiles: RecentFile[];
   addRecentFile: (file: RecentFile) => void;
 
+  // Bookmarks
+  bookmarks: Bookmark[];
+  toggleBookmark: (file: { name: string; path: string; content?: string }) => boolean;
+  removeBookmark: (path: string) => void;
+
+  // Navigation history (back/forward)
+  navStack: string[];
+  navIndex: number;
+  recordNavigation: (path: string) => void;
+  goBack: () => void;
+  goForward: () => void;
+  openByPath: (path: string, opts?: { record?: boolean }) => boolean;
+
   // Search
   searchQuery: string;
   searchResults: SearchResult[];
@@ -48,11 +73,17 @@ interface AppState {
   setSearchResults: (results: SearchResult[]) => void;
   setShowSearch: (show: boolean) => void;
 
+  // Quick switcher & command palette
+  showQuickSwitcher: boolean;
+  setShowQuickSwitcher: (show: boolean) => void;
+  showCommandPalette: boolean;
+  setShowCommandPalette: (show: boolean) => void;
+
   // Outline
   showOutline: boolean;
   toggleOutline: () => void;
 
-  // View mode (read / edit)
+  // View mode (read / edit / split)
   viewMode: ViewMode;
   setViewMode: (mode: ViewMode) => void;
   toggleViewMode: () => void;
@@ -61,25 +92,71 @@ interface AppState {
   updateTabContent: (tabId: string, content: string) => void;
   saveActiveTab: () => Promise<boolean>;
   setTabDirty: (tabId: string, dirty: boolean) => void;
+  autoSave: boolean;
+  setAutoSave: (on: boolean) => void;
+
+  // Zoom (font scale)
+  fontScale: number;
+  setFontScale: (scale: number) => void;
+  zoomIn: () => void;
+  zoomOut: () => void;
+  resetZoom: () => void;
+
+  // File tree mutations (rename / delete from sidebar)
+  renameFileInTree: (oldPath: string, newName: string, newPath: string) => void;
+  removeFileFromTree: (path: string) => void;
+
+  // Toast
+  toast: string | null;
+  showToast: (message: string) => void;
 
   // Mobile
   showMobileSidebar: boolean;
   setShowMobileSidebar: (show: boolean) => void;
 }
 
-function serializeState(state: Partial<AppState>) {
+/** Suppress nav recording while going back/forward */
+let suppressNav = false;
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+
+function capContent(content: string | undefined): string | undefined {
+  return content && content.length > MAX_HISTORY_CONTENT_CHARS ? undefined : content;
+}
+
+/** Strip non-serializable fields (handles) and runtime-only flags from tabs. */
+function serializeTab(t: Tab) {
+  return {
+    id: t.id,
+    scrollPosition: t.scrollPosition,
+    document: {
+      id: t.document.id,
+      name: t.document.name,
+      path: t.document.path,
+      content: capContent(t.document.content) ?? '',
+    },
+  };
+}
+
+export function serializeState(state: Partial<AppState>) {
   return {
     sidebarWidth: state.sidebarWidth,
+    sidebarExpanded: state.sidebarExpanded,
     theme: state.theme,
     expandedFolders: state.expandedFolders ? Array.from(state.expandedFolders) : [],
     recentFiles: (state.recentFiles || []).map((f) => ({
       ...f,
-      // Don't persist huge blobs: cap content stored per history entry
-      content:
-        f.content && f.content.length > MAX_HISTORY_CONTENT_CHARS
-          ? undefined
-          : f.content,
+      content: capContent(f.content),
     })),
+    bookmarks: (state.bookmarks || []).map((b) => ({
+      ...b,
+      content: capContent(b.content),
+    })),
+    tabs: (state.tabs || []).map(serializeTab),
+    activeTabId: state.activeTabId,
+    viewMode: state.viewMode,
+    autoSave: state.autoSave,
+    fontScale: state.fontScale,
+    lastWorkspace: state.lastWorkspace,
   };
 }
 
@@ -89,13 +166,34 @@ async function hydrateState() {
   if (!saved) return;
   useAppStore.setState((s) => ({
     sidebarWidth: saved.sidebarWidth ?? s.sidebarWidth,
+    sidebarExpanded: saved.sidebarExpanded ?? s.sidebarExpanded,
     theme: saved.theme ?? s.theme,
     expandedFolders: new Set(saved.expandedFolders || []),
     recentFiles: (saved.recentFiles as RecentFile[] | undefined) || s.recentFiles,
+    bookmarks: (saved.bookmarks as Bookmark[] | undefined) || s.bookmarks,
+    tabs: (saved.tabs as Tab[] | undefined)?.length
+      ? (saved.tabs as Tab[]).map((t) => ({
+          ...t,
+          dirty: false,
+          savedContent: t.document.content,
+        }))
+      : s.tabs,
+    activeTabId: (saved.activeTabId as string | undefined) ?? s.activeTabId,
+    viewMode: (saved.viewMode as ViewMode | undefined) ?? s.viewMode,
+    autoSave: saved.autoSave ?? s.autoSave,
+    fontScale: saved.fontScale ?? s.fontScale,
+    lastWorkspace: (saved.lastWorkspace as LastWorkspace | undefined) ?? s.lastWorkspace,
   }));
 }
 
-void hydrateState();
+/** Resolves once persisted state has been loaded into the store. */
+export const hydrationComplete: Promise<void> = hydrateState()
+  .then(() => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('mb:hydrated'));
+    }
+  })
+  .catch(() => undefined);
 
 // Best-effort flush when the window/app closes
 if (typeof window !== 'undefined') {
@@ -104,14 +202,33 @@ if (typeof window !== 'undefined') {
   });
 }
 
+function tabFromNode(node: FileNode): Tab {
+  return {
+    id: node.id,
+    document: {
+      id: node.id,
+      name: node.name,
+      path: node.path,
+      content: node.content || '',
+      handle: node.handle as never,
+    },
+    scrollPosition: 0,
+  };
+}
+
 export const useAppStore = create<AppState>((set, get) => ({
   // Workspace
   workspace: 'empty',
   fileTree: [],
   workspaceName: '',
+  lastWorkspace: null,
   setWorkspace: (workspace) => set({ workspace }),
   setFileTree: (tree) => set({ fileTree: tree }),
   setWorkspaceName: (name) => set({ workspaceName: name }),
+  setLastWorkspace: (ws) => {
+    set({ lastWorkspace: ws });
+    void persistState(serializeState(get()));
+  },
 
   // Tabs
   tabs: [],
@@ -149,6 +266,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         activeTabId: tabWithSaveState.id,
       });
     }
+    if (!suppressNav) get().recordNavigation(tab.document.path);
   },
   closeTab: (tabId) => {
     const state = get();
@@ -168,13 +286,60 @@ export const useAppStore = create<AppState>((set, get) => ({
       tabs: newTabs,
       activeTabId: newActiveId,
     });
+    void persistState(serializeState(get()));
   },
-  setActiveTab: (tabId) => set({ activeTabId: tabId }),
+  setActiveTab: (tabId) => {
+    set({ activeTabId: tabId });
+    if (!suppressNav) {
+      const tab = get().tabs.find((t) => t.id === tabId);
+      if (tab) get().recordNavigation(tab.document.path);
+    }
+  },
   updateScrollPosition: (tabId, position) => {
     const state = get();
     set({
       tabs: state.tabs.map((t) =>
         t.id === tabId ? { ...t, scrollPosition: position } : t
+      ),
+    });
+  },
+  restoreTabs: (tabs, activeTabId) => {
+    const restored = tabs.map((t) => ({
+      ...t,
+      dirty: false,
+      savedContent: t.document.content,
+    }));
+    set({
+      tabs: restored,
+      activeTabId:
+        restored.find((t) => t.id === activeTabId)?.id ?? restored[0]?.id ?? null,
+    });
+    void persistState(serializeState(get()));
+  },
+  relinkTabs: (files) => {
+    set({
+      tabs: get().tabs.map((t) => {
+        const node = findFileByPath(files, t.document.path);
+        if (!node || node.type !== 'file') return t;
+        const content = t.dirty ? t.document.content : node.content ?? t.document.content;
+        return {
+          ...t,
+          document: {
+            ...t.document,
+            content,
+            handle: (node.handle as never) ?? t.document.handle,
+          },
+          savedContent: t.dirty ? t.savedContent : content,
+        };
+      }),
+    });
+  },
+  applyExternalChange: (path, content) => {
+    set({
+      tabs: get().tabs.map((t) =>
+        t.document.path === path && !t.dirty
+          ? { ...t, document: { ...t.document, content }, savedContent: content }
+          : t
       ),
     });
   },
@@ -221,6 +386,95 @@ export const useAppStore = create<AppState>((set, get) => ({
     void persistState(serializeState(get()));
   },
 
+  // Bookmarks
+  bookmarks: [],
+  toggleBookmark: (file) => {
+    const state = get();
+    const exists = state.bookmarks.some((b) => b.path === file.path);
+    if (exists) {
+      set({ bookmarks: state.bookmarks.filter((b) => b.path !== file.path) });
+    } else {
+      set({
+        bookmarks: [
+          { name: file.name, path: file.path, addedAt: Date.now(), content: file.content },
+          ...state.bookmarks,
+        ].slice(0, MAX_BOOKMARKS),
+      });
+    }
+    void persistState(serializeState(get()));
+    return !exists;
+  },
+  removeBookmark: (path) => {
+    set({ bookmarks: get().bookmarks.filter((b) => b.path !== path) });
+    void persistState(serializeState(get()));
+  },
+
+  // Navigation history
+  navStack: [],
+  navIndex: -1,
+  recordNavigation: (path) => {
+    const state = get();
+    if (state.navStack[state.navIndex] === path) return;
+    const stack = [...state.navStack.slice(0, state.navIndex + 1), path].slice(-100);
+    set({ navStack: stack, navIndex: stack.length - 1 });
+  },
+  goBack: () => {
+    const { navIndex, navStack } = get();
+    if (navIndex <= 0) return;
+    const target = navStack[navIndex - 1];
+    set({ navIndex: navIndex - 1 });
+    suppressNav = true;
+    try {
+      get().openByPath(target, { record: false });
+    } finally {
+      suppressNav = false;
+    }
+  },
+  goForward: () => {
+    const { navIndex, navStack } = get();
+    if (navIndex >= navStack.length - 1) return;
+    const target = navStack[navIndex + 1];
+    set({ navIndex: navIndex + 1 });
+    suppressNav = true;
+    try {
+      get().openByPath(target, { record: false });
+    } finally {
+      suppressNav = false;
+    }
+  },
+  openByPath: (path) => {
+    const state = get();
+    const existing = state.tabs.find((t) => t.document.path === path);
+    if (existing) {
+      get().setActiveTab(existing.id);
+      return true;
+    }
+    const node = findFileByPath(state.fileTree, path);
+    if (node && node.type === 'file') {
+      get().openTab(tabFromNode(node));
+      get().addRecentFile({
+        name: node.name,
+        path: node.path,
+        lastOpened: Date.now(),
+        content: node.content,
+      });
+      return true;
+    }
+    const snapshot =
+      state.recentFiles.find((f) => f.path === path && f.content) ||
+      state.bookmarks.find((b) => b.path === path && b.content);
+    if (snapshot) {
+      const id = `snapshot-${path}`;
+      get().openTab({
+        id,
+        document: { id, name: snapshot.name, path: snapshot.path, content: snapshot.content || '' },
+        scrollPosition: 0,
+      });
+      return true;
+    }
+    return false;
+  },
+
   // Search
   searchQuery: '',
   searchResults: [],
@@ -229,13 +483,15 @@ export const useAppStore = create<AppState>((set, get) => ({
   setSearchResults: (results) => set({ searchResults: results }),
   setShowSearch: (show) => set({ showSearch: show }),
 
+  // Quick switcher & command palette
+  showQuickSwitcher: false,
+  setShowQuickSwitcher: (show) => set({ showQuickSwitcher: show }),
+  showCommandPalette: false,
+  setShowCommandPalette: (show) => set({ showCommandPalette: show }),
+
   // Outline
   showOutline: false,
   toggleOutline: () => set({ showOutline: !get().showOutline }),
-
-  // Mobile
-  showMobileSidebar: false,
-  setShowMobileSidebar: (show) => set({ showMobileSidebar: show }),
 
   // View mode
   viewMode: 'read',
@@ -280,6 +536,63 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
     return ok;
   },
+  autoSave: false,
+  setAutoSave: (on) => {
+    set({ autoSave: on });
+    void persistState(serializeState(get()));
+  },
+
+  // Zoom
+  fontScale: 1,
+  setFontScale: (scale) => {
+    const clamped = Math.max(MIN_FONT_SCALE, Math.min(MAX_FONT_SCALE, scale));
+    set({ fontScale: Math.round(clamped * 10) / 10 });
+    void persistState(serializeState(get()));
+  },
+  zoomIn: () => get().setFontScale(get().fontScale + 0.1),
+  zoomOut: () => get().setFontScale(get().fontScale - 0.1),
+  resetZoom: () => get().setFontScale(1),
+
+  // File tree mutations
+  renameFileInTree: (oldPath, newName, newPath) => {
+    const map = (nodes: FileNode[]): FileNode[] =>
+      nodes.map((n) => {
+        if (n.path === oldPath) return { ...n, name: newName, path: newPath };
+        if (n.children) return { ...n, children: map(n.children) };
+        return n;
+      });
+    set((s) => ({
+      fileTree: map(s.fileTree),
+      tabs: s.tabs.map((t) =>
+        t.document.path === oldPath
+          ? { ...t, document: { ...t.document, name: newName, path: newPath } }
+          : t
+      ),
+    }));
+  },
+  removeFileFromTree: (path) => {
+    const filter = (nodes: FileNode[]): FileNode[] =>
+      nodes
+        .filter((n) => n.path !== path)
+        .map((n) => (n.children ? { ...n, children: filter(n.children) } : n));
+    const ids = get()
+      .tabs.filter((t) => t.document.path === path)
+      .map((t) => t.id);
+    set({ fileTree: filter(get().fileTree) });
+    for (const id of ids) get().closeTab(id);
+  },
+
+  // Toast
+  toast: null,
+  showToast: (message) => {
+    set({ toast: message });
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => set({ toast: null }), 3000);
+  },
+
+  // Mobile
+  showMobileSidebar: false,
+  setShowMobileSidebar: (show) => set({ showMobileSidebar: show }),
 }));
 
 /**

@@ -187,3 +187,105 @@ export function findFileByPath(tree: FileNode[], path: string): FileNode | undef
   }
   return undefined;
 }
+
+/** Find the directory node that directly contains the given file path. */
+export function findParentOfPath(tree: FileNode[], path: string): FileNode | undefined {
+  for (const node of tree) {
+    if (node.type === 'directory' && node.children) {
+      if (node.children.some((c) => c.path === path)) return node;
+      const found = findParentOfPath(node.children, path);
+      if (found) return found;
+    }
+  }
+  return undefined;
+}
+
+/** Create a new empty Markdown file on disk via a save dialog. */
+export async function createNewMarkdownFile(): Promise<FileSystemAccessResult> {
+  if (!('showSaveFilePicker' in window)) {
+    return { success: false, error: 'Not supported in this environment' };
+  }
+  try {
+    const handle = await (window as any).showSaveFilePicker({
+      types: [
+        {
+          description: 'Markdown files',
+          accept: { 'text/markdown': ['.md', '.markdown'] },
+        },
+      ],
+      suggestedName: 'untitled.md',
+    });
+    const writable = await handle.createWritable();
+    await writable.write('');
+    await writable.close();
+
+    return {
+      success: true,
+      files: [
+        {
+          id: generateId(),
+          name: handle.name,
+          path: handle.name,
+          type: 'file',
+          content: '',
+          handle,
+        },
+      ],
+    };
+  } catch (error) {
+    if ((error as Error).name === 'AbortError') {
+      return { success: false, error: 'User cancelled' };
+    }
+    return {
+      success: false,
+      error: `Failed to create file: ${(error as Error).message}`,
+    };
+  }
+}
+
+/**
+ * Rename a file on disk using its parent directory handle.
+ * Copies content to the new name and removes the old file.
+ */
+export async function renameFileOnDisk(
+  node: FileNode,
+  parent: FileNode | undefined,
+  newName: string
+): Promise<{ ok: boolean; newPath?: string; error?: string }> {
+  const dirHandle = parent?.handle as any;
+  const fileHandle = node.handle as any;
+  if (!dirHandle || typeof dirHandle.getFileHandle !== 'function' || !fileHandle) {
+    return { ok: false, error: 'Rename needs a folder workspace (no directory handle)' };
+  }
+  try {
+    const content = node.content ?? '';
+    const newHandle = await dirHandle.getFileHandle(newName, { create: true });
+    const writable = await newHandle.createWritable();
+    await writable.write(content);
+    await writable.close();
+    if (typeof fileHandle.remove === 'function') {
+      await fileHandle.remove();
+    }
+    return { ok: true, newPath: joinPath2(parent!.path, newName) };
+  } catch (error) {
+    return { ok: false, error: `Rename failed: ${(error as Error).message}` };
+  }
+}
+
+/** Delete a file on disk via its handle. */
+export async function deleteFileOnDisk(node: FileNode): Promise<{ ok: boolean; error?: string }> {
+  const fileHandle = node.handle as any;
+  if (!fileHandle || typeof fileHandle.remove !== 'function') {
+    return { ok: false, error: 'This file cannot be deleted (no disk handle)' };
+  }
+  try {
+    await fileHandle.remove();
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: `Delete failed: ${(error as Error).message}` };
+  }
+}
+
+function joinPath2(parent: string, name: string): string {
+  return `${parent.replace(/\/+$/, '')}/${name}`;
+}

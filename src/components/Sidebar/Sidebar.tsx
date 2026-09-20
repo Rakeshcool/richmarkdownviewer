@@ -5,7 +5,7 @@ import { FileTree } from '../FileTree/FileTree';
 
 export function Sidebar() {
   const { sidebarExpanded, sidebarWidth, setSidebarWidth, fileTree } = useAppStore();
-  const { handleOpenFile, handleOpenFolder } = useWorkspace();
+  const { handleOpenFile, handleOpenFolder, handleNewFile } = useWorkspace();
   const [isResizing, setIsResizing] = useState(false);
   const sidebarRef = useRef<HTMLDivElement>(null);
 
@@ -31,7 +31,6 @@ export function Sidebar() {
 
     document.addEventListener('mousemove', handleMouseMove);
     document.addEventListener('mouseup', handleMouseUp);
-
     return () => {
       document.removeEventListener('mousemove', handleMouseMove);
       document.removeEventListener('mouseup', handleMouseUp);
@@ -57,6 +56,15 @@ export function Sidebar() {
         </div>
 
         <div className="sidebar-actions">
+          <button className="sidebar-action-button" onClick={handleNewFile} title="Create a new Markdown file">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <line x1="12" y1="18" x2="12" y2="12" />
+              <line x1="9" y1="15" x2="15" y2="15" />
+            </svg>
+            New
+          </button>
           <button className="sidebar-action-button" onClick={handleOpenFile}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
