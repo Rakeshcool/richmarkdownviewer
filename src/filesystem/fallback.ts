@@ -1,5 +1,5 @@
 import type { FileNode, FileSystemAccessResult } from '../types';
-import { isMarkdownFile, normalizePath } from './pathUtils';
+import { isMarkdownFile, isMediaFile, normalizePath } from './pathUtils';
 
 let idCounter = 0;
 function generateId(): string {
@@ -10,28 +10,40 @@ export function openFileFallback(): Promise<FileSystemAccessResult> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = '.md,.markdown';
+    input.accept = '.md,.markdown,image/*,video/*';
+    input.multiple = true;
     input.onchange = async (event) => {
-      const file = (event.target as HTMLInputElement).files?.[0];
-      if (!file) {
+      const selected = Array.from((event.target as HTMLInputElement).files ?? []);
+      if (selected.length === 0) {
         resolve({ success: false, error: 'No file selected' });
         return;
       }
 
       try {
-        const content = await file.text();
-        resolve({
-          success: true,
-          files: [
-            {
-              id: generateId(),
-              name: file.name,
-              path: file.name,
-              type: 'file',
-              content,
-            },
-          ],
-        });
+        const files: FileNode[] = [];
+        const imageFiles: File[] = [];
+
+        for (const file of selected) {
+          if (isMediaFile(file.name)) {
+            imageFiles.push(file);
+            continue;
+          }
+          if (!isMarkdownFile(file.name)) continue;
+          files.push({
+            id: generateId(),
+            name: file.name,
+            path: file.name,
+            type: 'file',
+            content: await file.text(),
+          });
+        }
+
+        if (files.length === 0 && imageFiles.length === 0) {
+          resolve({ success: false, error: 'No Markdown or image files selected' });
+          return;
+        }
+
+        resolve({ success: true, files, imageFiles });
       } catch (error) {
         resolve({
           success: false,

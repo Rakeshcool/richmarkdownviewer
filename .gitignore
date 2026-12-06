@@ -54,3 +54,8 @@ coverage/
 *.local
 *.tgz
 *.tar.gz
+
+# Markdown documents (only README.md and changelog.md are tracked)
+*.md
+!README.md
+!changelog.md

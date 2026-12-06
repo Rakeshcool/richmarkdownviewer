@@ -1,5 +1,5 @@
 import type { FileNode, FileSystemAccessResult } from '../types';
-import { isMarkdownFile, joinPath, normalizePath } from './pathUtils';
+import { isMarkdownFile, isMediaFile, joinPath, normalizePath } from './pathUtils';
 
 let idCounter = 0;
 function generateId(): string {
@@ -30,7 +30,7 @@ export function isFileSystemAccessSupported(): boolean {
 
 export async function openFile(): Promise<FileSystemAccessResult> {
   try {
-    const [fileHandle] = await (window as any).showOpenFilePicker({
+    const handles = await (window as any).showOpenFilePicker({
       types: [
         {
           description: 'Markdown files',
@@ -39,30 +39,43 @@ export async function openFile(): Promise<FileSystemAccessResult> {
             'text/plain': ['.md', '.markdown'],
           },
         },
-      ],
-      multiple: false,
-    });
-    // Request readwrite up front so saving later doesn't need another prompt
-    await ensureWritePermission(fileHandle);
-
-    const file = await fileHandle.getFile();
-    const content = await file.text();
-    const name = file.name;
-    const path = name;
-
-    return {
-      success: true,
-      files: [
         {
-          id: generateId(),
-          name,
-          path,
-          type: 'file',
-          content,
-          handle: fileHandle,
+          description: 'Images and videos',
+          accept: {
+            'image/*': ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico', '.avif'],
+            'video/*': ['.mp4', '.m4v', '.webm', '.ogv', '.ogg', '.mov', '.mkv'],
+          },
         },
       ],
-    };
+      multiple: true,
+    });
+
+    const files: FileNode[] = [];
+    const imageFiles: File[] = [];
+
+    for (const handle of handles) {
+      if (isMarkdownFile(handle.name)) {
+        // Request readwrite up front so saving later doesn't need another prompt
+        await ensureWritePermission(handle);
+        const file = await handle.getFile();
+        files.push({
+          id: generateId(),
+          name: file.name,
+          path: file.name,
+          type: 'file',
+          content: await file.text(),
+          handle,
+        });
+      } else if (isMediaFile(handle.name)) {
+        imageFiles.push(await handle.getFile());
+      }
+    }
+
+    if (files.length === 0 && imageFiles.length === 0) {
+      return { success: false, error: 'No Markdown or image files selected' };
+    }
+
+    return { success: true, files, imageFiles };
   } catch (error) {
     if ((error as Error).name === 'AbortError') {
       return { success: false, error: 'User cancelled' };
@@ -86,6 +99,7 @@ export async function openFolder(): Promise<FileSystemAccessResult> {
     return {
       success: true,
       files: markdownFiles.length > 0 ? files : [],
+      rootHandle: dirHandle,
     };
   } catch (error) {
     if ((error as Error).name === 'AbortError') {

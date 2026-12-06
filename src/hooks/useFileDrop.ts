@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAppStore } from '../state/appState';
-import { getFileName, isMarkdownFile } from '../filesystem/pathUtils';
+import { getFileName, getMediaMime, isMarkdownFile, isMediaFile } from '../filesystem/pathUtils';
+import type { ImageAttachment } from '../types';
 import { filterMarkdownPaths, type DroppedDoc } from '../utils/dropFiles';
 
 /** True when running inside a Tauri WebView */
@@ -27,7 +28,7 @@ export function useFileDrop() {
   const [isDragging, setIsDragging] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const { openTab, addRecentFile } = useAppStore();
+  const { openTab, addRecentFile, registerImages } = useAppStore();
 
   const showNotice = useCallback((message: string) => {
     setNotice(message);
@@ -72,10 +73,33 @@ export function useFileDrop() {
   const openDroppedPaths = useCallback(
     async (paths: string[]) => {
       const mdPaths = filterMarkdownPaths(paths);
-      if (mdPaths.length === 0) {
-        showNotice('Only .md and .markdown files can be opened');
+      const imagePaths = paths.filter((p) => isMediaFile(getFileName(p)));
+      if (mdPaths.length === 0 && imagePaths.length === 0) {
+        showNotice('Only Markdown, image and video files can be opened');
         return;
       }
+
+      if (imagePaths.length > 0) {
+        try {
+          const { readFile } = await import('@tauri-apps/plugin-fs');
+          const attachments: ImageAttachment[] = [];
+          for (const path of imagePaths) {
+            const bytes = await readFile(path);
+            const name = getFileName(path);
+            attachments.push({
+              file: new File([bytes], name, { type: getMediaMime(name) }),
+            });
+          }
+          registerImages(attachments);
+          showNotice(`Added ${imagePaths.length} file${imagePaths.length === 1 ? '' : 's'}`);
+        } catch (error) {
+          console.warn('Failed to read dropped images:', error);
+          showNotice('Could not read the dropped images');
+        }
+      }
+
+      if (mdPaths.length === 0) return;
+
       try {
         const { readTextFile } = await import('@tauri-apps/plugin-fs');
         const docs: DroppedDoc[] = [];
@@ -97,7 +121,7 @@ export function useFileDrop() {
         showNotice('Could not open the dropped files');
       }
     },
-    [openDroppedDocs, showNotice]
+    [openDroppedDocs, showNotice, registerImages]
   );
 
   /** Browser path: resolve entries collected synchronously during the drop event. */
@@ -107,10 +131,16 @@ export function useFileDrop() {
         (e): e is BrowserEntry & { file: File } => e.file !== null
       );
       const mdEntries = withFile.filter((e) => isMarkdownFile(e.file.name));
-      if (mdEntries.length === 0) {
-        showNotice('Only .md and .markdown files can be opened');
+      const imageEntries = withFile.filter((e) => isMediaFile(e.file.name));
+      if (mdEntries.length === 0 && imageEntries.length === 0) {
+        showNotice('Only Markdown, image and video files can be opened');
         return;
       }
+      if (imageEntries.length > 0) {
+        registerImages(imageEntries.map((entry) => ({ file: entry.file })));
+        showNotice(`Added ${imageEntries.length} file${imageEntries.length === 1 ? '' : 's'}`);
+      }
+      if (mdEntries.length === 0) return;
       const docs = await Promise.all(
         mdEntries.map(async (entry): Promise<DroppedDoc | null> => {
           const file = entry.file!;
@@ -139,7 +169,7 @@ export function useFileDrop() {
       }
       openDroppedDocs(usable);
     },
-    [openDroppedDocs, showNotice]
+    [openDroppedDocs, showNotice, registerImages]
   );
 
   useEffect(() => {

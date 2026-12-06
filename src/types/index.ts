@@ -105,8 +105,15 @@ export interface Heading {
   level: number;
 }
 
+export interface ImageAttachment {
+  file: File;
+  names?: string[];
+}
+
 export interface FileSystemAccessResult {
   success: boolean;
   files?: FileNode[];
+  imageFiles?: File[];
+  rootHandle?: FileSystemDirectoryHandle;
   error?: string;
 }

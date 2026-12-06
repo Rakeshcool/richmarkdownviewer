@@ -14,6 +14,50 @@ export function isMarkdownFile(name: string): boolean {
   return ext === 'md' || ext === 'markdown';
 }
 
+export function getImageMime(name: string): string {
+  const mimes: Record<string, string> = {
+    png: 'image/png',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    gif: 'image/gif',
+    webp: 'image/webp',
+    svg: 'image/svg+xml',
+    bmp: 'image/bmp',
+    ico: 'image/x-icon',
+    avif: 'image/avif',
+  };
+  return mimes[getFileExtension(name)] ?? '';
+}
+
+export function isImageFile(name: string): boolean {
+  return getImageMime(name) !== '';
+}
+
+export function getVideoMime(name: string): string {
+  const mimes: Record<string, string> = {
+    mp4: 'video/mp4',
+    m4v: 'video/mp4',
+    webm: 'video/webm',
+    ogv: 'video/ogg',
+    ogg: 'video/ogg',
+    mov: 'video/quicktime',
+    mkv: 'video/x-matroska',
+  };
+  return mimes[getFileExtension(name)] ?? '';
+}
+
+export function isVideoFile(name: string): boolean {
+  return getVideoMime(name) !== '';
+}
+
+export function isMediaFile(name: string): boolean {
+  return isImageFile(name) || isVideoFile(name);
+}
+
+export function getMediaMime(name: string): string {
+  return getImageMime(name) || getVideoMime(name);
+}
+
 export function joinPath(...parts: string[]): string {
   return parts
     .join('/')

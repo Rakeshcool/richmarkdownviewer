@@ -1,10 +1,11 @@
 import { create } from 'zustand';
 import type {
   Tab, FileNode, Theme, RecentFile, SearchResult, WorkspaceState, ViewMode,
-  Bookmark, LastWorkspace,
+  Bookmark, LastWorkspace, ImageAttachment,
 } from '../types';
 import { loadPersisted, persistState, flushPersist } from '../storage/persistence';
 import { findFileByPath } from '../filesystem/fileSystem';
+import { releaseFolderImages } from '../filesystem/imageResolver';
 
 /** Maximum number of history entries kept */
 const MAX_HISTORY = 30;
@@ -22,6 +23,11 @@ interface AppState {
   setFileTree: (tree: FileNode[]) => void;
   workspaceName: string;
   setWorkspaceName: (name: string) => void;
+  rootHandle: FileSystemDirectoryHandle | null;
+  setRootHandle: (handle: FileSystemDirectoryHandle | null) => void;
+
+  imageOverrides: Record<string, string>;
+  registerImages: (images: ImageAttachment[]) => void;
   lastWorkspace: LastWorkspace | null;
   setLastWorkspace: (ws: LastWorkspace | null) => void;
 
@@ -225,6 +231,41 @@ export const useAppStore = create<AppState>((set, get) => ({
   setWorkspace: (workspace) => set({ workspace }),
   setFileTree: (tree) => set({ fileTree: tree }),
   setWorkspaceName: (name) => set({ workspaceName: name }),
+  rootHandle: null,
+  setRootHandle: (handle) => {
+    const previous = get().rootHandle;
+    if (previous && previous !== handle) releaseFolderImages(previous);
+    set({ rootHandle: handle });
+  },
+  imageOverrides: {},
+  registerImages: (images) => {
+    if (images.length === 0) return;
+
+    const created = images.map(({ file, names }) => ({
+      names: (names && names.length > 0 ? names : [file.name]).map((name) =>
+        name.toLowerCase()
+      ),
+      url: URL.createObjectURL(file),
+    }));
+
+    const next = { ...get().imageOverrides };
+    const replaced = new Set<string>();
+
+    for (const { names, url } of created) {
+      for (const name of names) {
+        const previous = next[name];
+        if (previous && previous !== url) replaced.add(previous);
+        next[name] = url;
+      }
+    }
+
+    set({ imageOverrides: next });
+
+    const kept = new Set(Object.values(next));
+    for (const url of replaced) {
+      if (!kept.has(url)) URL.revokeObjectURL(url);
+    }
+  },
   setLastWorkspace: (ws) => {
     set({ lastWorkspace: ws });
     void persistState(serializeState(get()));

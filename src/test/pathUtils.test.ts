@@ -3,6 +3,10 @@ import {
   getFileName,
   getFileExtension,
   isMarkdownFile,
+  isVideoFile,
+  isMediaFile,
+  getVideoMime,
+  getMediaMime,
   joinPath,
   normalizePath,
   getParentPath,
@@ -40,6 +44,27 @@ describe('pathUtils', () => {
       expect(isMarkdownFile('notes.markdown')).toBe(true);
       expect(isMarkdownFile('app.tsx')).toBe(false);
       expect(isMarkdownFile('styles.css')).toBe(false);
+    });
+  });
+
+  describe('media file detection', () => {
+    it('identifies video files and their mime types', () => {
+      expect(isVideoFile('clip.mp4')).toBe(true);
+      expect(isVideoFile('CLIP.WEBM')).toBe(true);
+      expect(getVideoMime('clip.mov')).toBe('video/quicktime');
+      expect(isVideoFile('logo.png')).toBe(false);
+    });
+
+    it('treats images and videos as media', () => {
+      expect(isMediaFile('shot.png')).toBe(true);
+      expect(isMediaFile('demo.mkv')).toBe(true);
+      expect(isMediaFile('notes.md')).toBe(false);
+    });
+
+    it('picks image mime before video mime', () => {
+      expect(getMediaMime('shot.svg')).toBe('image/svg+xml');
+      expect(getMediaMime('demo.mp4')).toBe('video/mp4');
+      expect(getMediaMime('notes.md')).toBe('');
     });
   });
 
