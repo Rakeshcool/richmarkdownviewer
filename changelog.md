@@ -2,7 +2,7 @@
 
 All notable changes to Markdown Browser are recorded here, newest first. Entries are grouped by the date of the commit that introduced them.
 
-## Unreleased
+## 2026-12-06 — inline html, video and self-contained html export (99b8563, 25ae677)
 
 ### Added
 
