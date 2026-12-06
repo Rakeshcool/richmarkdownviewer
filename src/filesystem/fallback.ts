@@ -21,11 +21,11 @@ export function openFileFallback(): Promise<FileSystemAccessResult> {
 
       try {
         const files: FileNode[] = [];
-        const imageFiles: File[] = [];
+        const mediaFiles: File[] = [];
 
         for (const file of selected) {
           if (isMediaFile(file.name)) {
-            imageFiles.push(file);
+            mediaFiles.push(file);
             continue;
           }
           if (!isMarkdownFile(file.name)) continue;
@@ -38,12 +38,12 @@ export function openFileFallback(): Promise<FileSystemAccessResult> {
           });
         }
 
-        if (files.length === 0 && imageFiles.length === 0) {
+        if (files.length === 0 && mediaFiles.length === 0) {
           resolve({ success: false, error: 'No Markdown or image files selected' });
           return;
         }
 
-        resolve({ success: true, files, imageFiles });
+        resolve({ success: true, files, mediaFiles });
       } catch (error) {
         resolve({
           success: false,

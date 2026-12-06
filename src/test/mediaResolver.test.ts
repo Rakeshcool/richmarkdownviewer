@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
-  cleanImageSrc,
+  cleanMediaSrc,
   releaseFolderImages,
-  resolveImagePath,
-  resolveImageSrc,
-} from '../filesystem/imageResolver';
+  resolveMediaPath,
+  resolveMediaSrc,
+} from '../filesystem/mediaResolver';
 import { useAppStore } from '../state/appState';
 
 type FakeEntry =
@@ -86,79 +86,79 @@ beforeEach(() => {
   });
 });
 
-describe('cleanImageSrc', () => {
+describe('cleanMediaSrc', () => {
   it('strips query and fragment and decodes escapes', () => {
-    expect(cleanImageSrc('./my%20pic.png?v=2#top')).toBe('./my pic.png');
+    expect(cleanMediaSrc('./my%20pic.png?v=2#top')).toBe('./my pic.png');
   });
 
   it('returns the input when decoding fails', () => {
-    expect(cleanImageSrc('bad%2')).toBe('bad%2');
+    expect(cleanMediaSrc('bad%2')).toBe('bad%2');
   });
 });
 
-describe('resolveImagePath', () => {
+describe('resolveMediaPath', () => {
   it('resolves relative paths against the document directory', () => {
-    expect(resolveImagePath('notes/a.md', 'images/logo.svg')).toBe('notes/images/logo.svg');
-    expect(resolveImagePath('notes/a.md', '../images/logo.svg')).toBe('images/logo.svg');
-    expect(resolveImagePath('a.md', 'images/logo.svg')).toBe('images/logo.svg');
+    expect(resolveMediaPath('notes/a.md', 'images/logo.svg')).toBe('notes/images/logo.svg');
+    expect(resolveMediaPath('notes/a.md', '../images/logo.svg')).toBe('images/logo.svg');
+    expect(resolveMediaPath('a.md', 'images/logo.svg')).toBe('images/logo.svg');
   });
 
   it('treats root-relative paths as workspace relative in the browser', () => {
-    expect(resolveImagePath('notes/a.md', '/images/logo.svg')).toBe('images/logo.svg');
+    expect(resolveMediaPath('notes/a.md', '/images/logo.svg')).toBe('images/logo.svg');
   });
 
   it('returns null for anchors and empty values', () => {
-    expect(resolveImagePath('a.md', '')).toBeNull();
-    expect(resolveImagePath('a.md', '#section')).toBeNull();
+    expect(resolveMediaPath('a.md', '')).toBeNull();
+    expect(resolveMediaPath('a.md', '#section')).toBeNull();
   });
 });
 
-describe('resolveImageSrc', () => {
+describe('resolveMediaSrc', () => {
   it('passes external sources through untouched', async () => {
-    expect(await resolveImageSrc('https://example.com/a.png', 'a.md', root)).toEqual({
+    expect(await resolveMediaSrc('https://example.com/a.png', 'a.md', root)).toEqual({
       url: 'https://example.com/a.png',
       attempted: null,
     });
   });
 
   it('reads an image from the opened folder', async () => {
-    const result = await resolveImageSrc('images/logo.svg', 'notes.md', root);
+    const result = await resolveMediaSrc('images/logo.svg', 'notes.md', root);
     expect(result.url).toBe('blob:local-image');
     expect(result.attempted).toBe('images/logo.svg');
   });
 
   it('reads an image from a nested folder', async () => {
-    const result = await resolveImageSrc('images/nested/badge.svg', 'notes.md', root);
+    const result = await resolveMediaSrc('images/nested/badge.svg', 'notes.md', root);
     expect(result.url).toBe('blob:local-image');
   });
 
   it('matches file names regardless of case', async () => {
-    const result = await resolveImageSrc('IMAGES/LOGO.SVG', 'notes.md', root);
+    const result = await resolveMediaSrc('IMAGES/LOGO.SVG', 'notes.md', root);
     expect(result.url).toBe('blob:local-image');
   });
 
   it('does not search other folders for a matching file name', async () => {
-    const result = await resolveImageSrc('missing/dir/badge.svg', 'notes.md', root);
+    const result = await resolveMediaSrc('missing/dir/badge.svg', 'notes.md', root);
     expect(result).toEqual({ url: null, attempted: 'missing/dir/badge.svg' });
   });
 
   it('keeps same-named images in different folders distinct', async () => {
-    const a = await resolveImageSrc('images/logo.svg', 'notes.md', root);
-    const b = await resolveImageSrc('images/nested/logo.svg', 'notes.md', root);
+    const a = await resolveMediaSrc('images/logo.svg', 'notes.md', root);
+    const b = await resolveMediaSrc('images/nested/logo.svg', 'notes.md', root);
     expect(a.url).toBe('blob:local-image');
     expect(b.url).toBeNull();
     expect(b.attempted).toBe('images/nested/logo.svg');
   });
 
   it('reports the attempted path when no folder is open', async () => {
-    expect(await resolveImageSrc('images/logo.svg', 'notes.md', null)).toEqual({
+    expect(await resolveMediaSrc('images/logo.svg', 'notes.md', null)).toEqual({
       url: null,
       attempted: 'images/logo.svg',
     });
   });
 
   it('reports the attempted path when the image does not exist', async () => {
-    expect(await resolveImageSrc('images/nope.png', 'notes.md', root)).toEqual({
+    expect(await resolveMediaSrc('images/nope.png', 'notes.md', root)).toEqual({
       url: null,
       attempted: 'images/nope.png',
     });
@@ -167,13 +167,13 @@ describe('resolveImageSrc', () => {
 
 describe('releaseFolderImages', () => {
   it('revokes the urls cached for a folder and drops the cache', async () => {
-    await resolveImageSrc('images/logo.svg', 'notes.md', root);
+    await resolveMediaSrc('images/logo.svg', 'notes.md', root);
     expect(createdCount).toBe(1);
 
     releaseFolderImages(root);
     expect(revoked).toEqual(['blob:local-image']);
 
-    await resolveImageSrc('images/logo.svg', 'notes.md', root);
+    await resolveMediaSrc('images/logo.svg', 'notes.md', root);
     expect(createdCount).toBe(2);
   });
 
@@ -188,7 +188,7 @@ describe('store root handle', () => {
   it('revokes the previous folder images when the folder changes', async () => {
     const other = makeHandle(directory('other', [file('x.md')]));
     useAppStore.setState({ rootHandle: root });
-    await resolveImageSrc('images/logo.svg', 'notes.md', root);
+    await resolveMediaSrc('images/logo.svg', 'notes.md', root);
 
     useAppStore.getState().setRootHandle(other);
 
@@ -198,7 +198,7 @@ describe('store root handle', () => {
 
   it('revokes the folder images when the folder closes', async () => {
     useAppStore.setState({ rootHandle: root });
-    await resolveImageSrc('images/logo.svg', 'notes.md', root);
+    await resolveMediaSrc('images/logo.svg', 'notes.md', root);
 
     useAppStore.getState().setRootHandle(null);
 

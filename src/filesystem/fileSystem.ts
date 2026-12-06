@@ -51,7 +51,7 @@ export async function openFile(): Promise<FileSystemAccessResult> {
     });
 
     const files: FileNode[] = [];
-    const imageFiles: File[] = [];
+    const mediaFiles: File[] = [];
 
     for (const handle of handles) {
       if (isMarkdownFile(handle.name)) {
@@ -67,15 +67,15 @@ export async function openFile(): Promise<FileSystemAccessResult> {
           handle,
         });
       } else if (isMediaFile(handle.name)) {
-        imageFiles.push(await handle.getFile());
+        mediaFiles.push(await handle.getFile());
       }
     }
 
-    if (files.length === 0 && imageFiles.length === 0) {
+    if (files.length === 0 && mediaFiles.length === 0) {
       return { success: false, error: 'No Markdown or image files selected' };
     }
 
-    return { success: true, files, imageFiles };
+    return { success: true, files, mediaFiles };
   } catch (error) {
     if ((error as Error).name === 'AbortError') {
       return { success: false, error: 'User cancelled' };

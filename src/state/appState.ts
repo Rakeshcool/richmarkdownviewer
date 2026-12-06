@@ -5,7 +5,7 @@ import type {
 } from '../types';
 import { loadPersisted, persistState, flushPersist } from '../storage/persistence';
 import { findFileByPath } from '../filesystem/fileSystem';
-import { releaseFolderImages } from '../filesystem/imageResolver';
+import { releaseFolderImages } from '../filesystem/mediaResolver';
 
 /** Maximum number of history entries kept */
 const MAX_HISTORY = 30;

@@ -58,11 +58,11 @@ export function useWorkspace() {
       result = await openFileFallback();
     }
 
-    if (result.success && result.imageFiles && result.imageFiles.length > 0) {
-      registerMedia(result.imageFiles.map((file) => ({ file })));
+    if (result.success && result.mediaFiles && result.mediaFiles.length > 0) {
+      registerMedia(result.mediaFiles.map((file) => ({ file })));
       if (!result.files || result.files.length === 0) {
         showToast(
-          `Added ${result.imageFiles.length} image${result.imageFiles.length === 1 ? '' : 's'}`
+          `Added ${result.mediaFiles.length} image${result.mediaFiles.length === 1 ? '' : 's'}`
         );
         return;
       }

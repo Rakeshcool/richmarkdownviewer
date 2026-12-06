@@ -113,7 +113,7 @@ export interface MediaAttachment {
 export interface FileSystemAccessResult {
   success: boolean;
   files?: FileNode[];
-  imageFiles?: File[];
+  mediaFiles?: File[];
   rootHandle?: FileSystemDirectoryHandle;
   error?: string;
 }

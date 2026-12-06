@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAppStore } from '../../state/appState';
-import { cleanImageSrc, resolveImageSrc } from '../../filesystem/imageResolver';
+import { cleanMediaSrc, resolveMediaSrc } from '../../filesystem/mediaResolver';
 
 interface VideoProps {
   src?: string;
@@ -21,7 +21,7 @@ export function Video({ src, alt, title }: VideoProps) {
   const [attempted, setAttempted] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
-  const baseName = (cleanImageSrc(src ?? '').split('/').pop() ?? '').toLowerCase();
+  const baseName = (cleanMediaSrc(src ?? '').split('/').pop() ?? '').toLowerCase();
   const override = baseName ? overrides[baseName] : undefined;
 
   useEffect(() => {
@@ -41,7 +41,7 @@ export function Video({ src, alt, title }: VideoProps) {
       return;
     }
 
-    resolveImageSrc(src, documentPath, rootHandle)
+    resolveMediaSrc(src, documentPath, rootHandle)
       .then((result) => {
         if (cancelled) return;
         setAttempted(result.attempted);

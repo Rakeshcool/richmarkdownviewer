@@ -73,17 +73,17 @@ export function useFileDrop() {
   const openDroppedPaths = useCallback(
     async (paths: string[]) => {
       const mdPaths = filterMarkdownPaths(paths);
-      const imagePaths = paths.filter((p) => isMediaFile(getFileName(p)));
-      if (mdPaths.length === 0 && imagePaths.length === 0) {
+      const mediaPaths = paths.filter((p) => isMediaFile(getFileName(p)));
+      if (mdPaths.length === 0 && mediaPaths.length === 0) {
         showNotice('Only Markdown, image and video files can be opened');
         return;
       }
 
-      if (imagePaths.length > 0) {
+      if (mediaPaths.length > 0) {
         try {
           const { readFile } = await import('@tauri-apps/plugin-fs');
           const attachments: MediaAttachment[] = [];
-          for (const path of imagePaths) {
+          for (const path of mediaPaths) {
             const bytes = await readFile(path);
             const name = getFileName(path);
             attachments.push({
@@ -91,7 +91,7 @@ export function useFileDrop() {
             });
           }
           registerMedia(attachments);
-          showNotice(`Added ${imagePaths.length} file${imagePaths.length === 1 ? '' : 's'}`);
+          showNotice(`Added ${mediaPaths.length} file${mediaPaths.length === 1 ? '' : 's'}`);
         } catch (error) {
           console.warn('Failed to read dropped images:', error);
           showNotice('Could not read the dropped images');
@@ -131,14 +131,14 @@ export function useFileDrop() {
         (e): e is BrowserEntry & { file: File } => e.file !== null
       );
       const mdEntries = withFile.filter((e) => isMarkdownFile(e.file.name));
-      const imageEntries = withFile.filter((e) => isMediaFile(e.file.name));
-      if (mdEntries.length === 0 && imageEntries.length === 0) {
+      const mediaEntries = withFile.filter((e) => isMediaFile(e.file.name));
+      if (mdEntries.length === 0 && mediaEntries.length === 0) {
         showNotice('Only Markdown, image and video files can be opened');
         return;
       }
-      if (imageEntries.length > 0) {
-        registerMedia(imageEntries.map((entry) => ({ file: entry.file })));
-        showNotice(`Added ${imageEntries.length} file${imageEntries.length === 1 ? '' : 's'}`);
+      if (mediaEntries.length > 0) {
+        registerMedia(mediaEntries.map((entry) => ({ file: entry.file })));
+        showNotice(`Added ${mediaEntries.length} file${mediaEntries.length === 1 ? '' : 's'}`);
       }
       if (mdEntries.length === 0) return;
       const docs = await Promise.all(

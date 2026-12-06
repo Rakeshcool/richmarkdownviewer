@@ -9,7 +9,7 @@ export interface ImageResolution {
   attempted: string | null;
 }
 
-export function isExternalImageSrc(src: string): boolean {
+export function isExternalMediaSrc(src: string): boolean {
   return EXTERNAL_SRC.test(src.trim());
 }
 
@@ -54,7 +54,7 @@ function rememberUrl(
   folderCache.set(root, new Map([[path, url]]));
 }
 
-export function cleanImageSrc(src: string): string {
+export function cleanMediaSrc(src: string): string {
   const withoutFragment = src.trim().split('#')[0].split('?')[0];
   try {
     return decodeURIComponent(withoutFragment);
@@ -63,8 +63,8 @@ export function cleanImageSrc(src: string): string {
   }
 }
 
-export function resolveImagePath(documentPath: string, src: string): string | null {
-  const value = cleanImageSrc(src);
+export function resolveMediaPath(documentPath: string, src: string): string | null {
+  const value = cleanMediaSrc(src);
   if (!value) return null;
   if (/^file:\/\//i.test(value)) {
     return normalizePath(value.replace(/^file:\/\/(\/)?/i, ''));
@@ -139,15 +139,15 @@ async function readByPath(
   }
 }
 
-export async function resolveImageSrc(
+export async function resolveMediaSrc(
   src: string,
   documentPath: string,
   rootHandle: FileSystemDirectoryHandle | null
 ): Promise<ImageResolution> {
   if (!src) return { url: null, attempted: null };
-  if (isExternalImageSrc(src)) return { url: src, attempted: null };
+  if (isExternalMediaSrc(src)) return { url: src, attempted: null };
 
-  const path = resolveImagePath(documentPath, src);
+  const path = resolveMediaPath(documentPath, src);
   if (!path) return { url: null, attempted: null };
 
   const cached = cachedUrl(rootHandle, path);

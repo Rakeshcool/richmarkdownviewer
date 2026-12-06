@@ -3,7 +3,7 @@ import { Image } from './components/Image';
 import { Video } from './components/Video';
 import { MermaidBlock } from './components/MermaidBlock';
 import { isVideoFile } from '../filesystem/pathUtils';
-import { cleanImageSrc } from '../filesystem/imageResolver';
+import { cleanMediaSrc } from '../filesystem/mediaResolver';
 import { type Components } from 'react-markdown';
 import { useAppStore } from '../state/appState';
 import { resolveRelativePath } from '../filesystem/pathUtils';
@@ -34,7 +34,7 @@ export const markdownComponents: Components = {
     );
   },
   img: ({ src, alt, title }) => {
-    if (typeof src === 'string' && isVideoFile(cleanImageSrc(src))) {
+    if (typeof src === 'string' && isVideoFile(cleanMediaSrc(src))) {
       return <Video src={src} alt={alt} title={title} />;
     }
     return <Image src={src} alt={alt} title={title} />;
