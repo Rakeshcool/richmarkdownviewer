@@ -13,8 +13,8 @@ export function Image({ src, alt, title }: ImageProps) {
     (s) => s.tabs.find((t) => t.id === s.activeTabId)?.document.path ?? ''
   );
   const rootHandle = useAppStore((s) => s.rootHandle);
-  const imageOverrides = useAppStore((s) => s.imageOverrides);
-  const registerImages = useAppStore((s) => s.registerImages);
+  const mediaOverrides = useAppStore((s) => s.mediaOverrides);
+  const registerMedia = useAppStore((s) => s.registerMedia);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const [resolvedSrc, setResolvedSrc] = useState<string | null>(null);
@@ -22,7 +22,7 @@ export function Image({ src, alt, title }: ImageProps) {
   const [failed, setFailed] = useState(false);
 
   const baseName = (cleanImageSrc(src ?? '').split('/').pop() ?? '').toLowerCase();
-  const override = baseName ? imageOverrides[baseName] : undefined;
+  const override = baseName ? mediaOverrides[baseName] : undefined;
 
   useEffect(() => {
     if (override) {
@@ -68,7 +68,7 @@ export function Image({ src, alt, title }: ImageProps) {
       baseName && baseName !== file.name.toLowerCase()
         ? [file.name, baseName]
         : [file.name];
-    registerImages([{ file, names }]);
+    registerMedia([{ file, names }]);
   };
 
   if (failed) {

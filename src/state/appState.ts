@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type {
   Tab, FileNode, Theme, RecentFile, SearchResult, WorkspaceState, ViewMode,
-  Bookmark, LastWorkspace, ImageAttachment,
+  Bookmark, LastWorkspace, MediaAttachment,
 } from '../types';
 import { loadPersisted, persistState, flushPersist } from '../storage/persistence';
 import { findFileByPath } from '../filesystem/fileSystem';
@@ -26,8 +26,8 @@ interface AppState {
   rootHandle: FileSystemDirectoryHandle | null;
   setRootHandle: (handle: FileSystemDirectoryHandle | null) => void;
 
-  imageOverrides: Record<string, string>;
-  registerImages: (images: ImageAttachment[]) => void;
+  mediaOverrides: Record<string, string>;
+  registerMedia: (images: MediaAttachment[]) => void;
   lastWorkspace: LastWorkspace | null;
   setLastWorkspace: (ws: LastWorkspace | null) => void;
 
@@ -237,8 +237,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (previous && previous !== handle) releaseFolderImages(previous);
     set({ rootHandle: handle });
   },
-  imageOverrides: {},
-  registerImages: (images) => {
+  mediaOverrides: {},
+  registerMedia: (images) => {
     if (images.length === 0) return;
 
     const created = images.map(({ file, names }) => ({
@@ -248,7 +248,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       url: URL.createObjectURL(file),
     }));
 
-    const next = { ...get().imageOverrides };
+    const next = { ...get().mediaOverrides };
     const replaced = new Set<string>();
 
     for (const { names, url } of created) {
@@ -259,7 +259,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       }
     }
 
-    set({ imageOverrides: next });
+    set({ mediaOverrides: next });
 
     const kept = new Set(Object.values(next));
     for (const url of replaced) {

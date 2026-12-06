@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAppStore } from '../state/appState';
 import { getFileName, getMediaMime, isMarkdownFile, isMediaFile } from '../filesystem/pathUtils';
-import type { ImageAttachment } from '../types';
+import type { MediaAttachment } from '../types';
 import { filterMarkdownPaths, type DroppedDoc } from '../utils/dropFiles';
 
 /** True when running inside a Tauri WebView */
@@ -28,7 +28,7 @@ export function useFileDrop() {
   const [isDragging, setIsDragging] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const { openTab, addRecentFile, registerImages } = useAppStore();
+  const { openTab, addRecentFile, registerMedia } = useAppStore();
 
   const showNotice = useCallback((message: string) => {
     setNotice(message);
@@ -82,7 +82,7 @@ export function useFileDrop() {
       if (imagePaths.length > 0) {
         try {
           const { readFile } = await import('@tauri-apps/plugin-fs');
-          const attachments: ImageAttachment[] = [];
+          const attachments: MediaAttachment[] = [];
           for (const path of imagePaths) {
             const bytes = await readFile(path);
             const name = getFileName(path);
@@ -90,7 +90,7 @@ export function useFileDrop() {
               file: new File([bytes], name, { type: getMediaMime(name) }),
             });
           }
-          registerImages(attachments);
+          registerMedia(attachments);
           showNotice(`Added ${imagePaths.length} file${imagePaths.length === 1 ? '' : 's'}`);
         } catch (error) {
           console.warn('Failed to read dropped images:', error);
@@ -121,7 +121,7 @@ export function useFileDrop() {
         showNotice('Could not open the dropped files');
       }
     },
-    [openDroppedDocs, showNotice, registerImages]
+    [openDroppedDocs, showNotice, registerMedia]
   );
 
   /** Browser path: resolve entries collected synchronously during the drop event. */
@@ -137,7 +137,7 @@ export function useFileDrop() {
         return;
       }
       if (imageEntries.length > 0) {
-        registerImages(imageEntries.map((entry) => ({ file: entry.file })));
+        registerMedia(imageEntries.map((entry) => ({ file: entry.file })));
         showNotice(`Added ${imageEntries.length} file${imageEntries.length === 1 ? '' : 's'}`);
       }
       if (mdEntries.length === 0) return;
@@ -169,7 +169,7 @@ export function useFileDrop() {
       }
       openDroppedDocs(usable);
     },
-    [openDroppedDocs, showNotice, registerImages]
+    [openDroppedDocs, showNotice, registerMedia]
   );
 
   useEffect(() => {

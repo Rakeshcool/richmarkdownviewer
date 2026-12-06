@@ -105,7 +105,7 @@ export interface Heading {
   level: number;
 }
 
-export interface ImageAttachment {
+export interface MediaAttachment {
   file: File;
   names?: string[];
 }

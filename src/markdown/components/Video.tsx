@@ -13,8 +13,8 @@ export function Video({ src, alt, title }: VideoProps) {
     (s) => s.tabs.find((t) => t.id === s.activeTabId)?.document.path ?? ''
   );
   const rootHandle = useAppStore((s) => s.rootHandle);
-  const overrides = useAppStore((s) => s.imageOverrides);
-  const registerImages = useAppStore((s) => s.registerImages);
+  const overrides = useAppStore((s) => s.mediaOverrides);
+  const registerMedia = useAppStore((s) => s.registerMedia);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const [resolvedSrc, setResolvedSrc] = useState<string | null>(null);
@@ -68,7 +68,7 @@ export function Video({ src, alt, title }: VideoProps) {
       baseName && baseName !== file.name.toLowerCase()
         ? [file.name, baseName]
         : [file.name];
-    registerImages([{ file, names }]);
+    registerMedia([{ file, names }]);
   };
 
   if (failed) {

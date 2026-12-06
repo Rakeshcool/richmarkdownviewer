@@ -16,25 +16,25 @@ function image(name: string): File {
 beforeEach(() => {
   counter = 0;
   revoked.length = 0;
-  useAppStore.setState({ imageOverrides: {} });
+  useAppStore.setState({ mediaOverrides: {} });
   urlApi.createObjectURL = () => `blob:img-${++counter}`;
   urlApi.revokeObjectURL = (url: string) => {
     revoked.push(url);
   };
 });
 
-describe('registerImages', () => {
+describe('registerMedia', () => {
   it('registers an image under its lowercased file name', () => {
-    useAppStore.getState().registerImages([{ file: image('Logo.PNG') }]);
-    expect(useAppStore.getState().imageOverrides).toEqual({ 'logo.png': 'blob:img-1' });
+    useAppStore.getState().registerMedia([{ file: image('Logo.PNG') }]);
+    expect(useAppStore.getState().mediaOverrides).toEqual({ 'logo.png': 'blob:img-1' });
     expect(counter).toBe(1);
   });
 
   it('shares one blob url across several reference names', () => {
     useAppStore
       .getState()
-      .registerImages([{ file: image('shot.webp'), names: ['shot.webp', 'images/pic.png'] }]);
-    expect(useAppStore.getState().imageOverrides).toEqual({
+      .registerMedia([{ file: image('shot.webp'), names: ['shot.webp', 'images/pic.png'] }]);
+    expect(useAppStore.getState().mediaOverrides).toEqual({
       'shot.webp': 'blob:img-1',
       'images/pic.png': 'blob:img-1',
     });
@@ -42,16 +42,16 @@ describe('registerImages', () => {
   });
 
   it('revokes the previous url when a name is replaced', () => {
-    useAppStore.getState().registerImages([{ file: image('a.png') }]);
-    useAppStore.getState().registerImages([{ file: image('a.png') }]);
-    expect(useAppStore.getState().imageOverrides).toEqual({ 'a.png': 'blob:img-2' });
+    useAppStore.getState().registerMedia([{ file: image('a.png') }]);
+    useAppStore.getState().registerMedia([{ file: image('a.png') }]);
+    expect(useAppStore.getState().mediaOverrides).toEqual({ 'a.png': 'blob:img-2' });
     expect(revoked).toEqual(['blob:img-1']);
   });
 
   it('keeps a replaced url that another name still points at', () => {
-    useAppStore.getState().registerImages([{ file: image('a.png'), names: ['a.png', 'b.png'] }]);
-    useAppStore.getState().registerImages([{ file: image('a.png'), names: ['a.png'] }]);
-    expect(useAppStore.getState().imageOverrides).toEqual({
+    useAppStore.getState().registerMedia([{ file: image('a.png'), names: ['a.png', 'b.png'] }]);
+    useAppStore.getState().registerMedia([{ file: image('a.png'), names: ['a.png'] }]);
+    expect(useAppStore.getState().mediaOverrides).toEqual({
       'a.png': 'blob:img-2',
       'b.png': 'blob:img-1',
     });
@@ -59,8 +59,8 @@ describe('registerImages', () => {
   });
 
   it('does nothing for an empty list', () => {
-    useAppStore.getState().registerImages([]);
-    expect(useAppStore.getState().imageOverrides).toEqual({});
+    useAppStore.getState().registerMedia([]);
+    expect(useAppStore.getState().mediaOverrides).toEqual({});
     expect(counter).toBe(0);
   });
 });

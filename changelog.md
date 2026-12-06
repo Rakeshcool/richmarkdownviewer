@@ -14,7 +14,7 @@ All notable changes to Markdown Browser are recorded here, newest first. Entries
 ### Changed
 
 - In the desktop app, Open File now uses the native single-file dialog and keeps the document's absolute path, so relative images resolve through the asset protocol without opening a folder or picking each image. Browser opening paths are unchanged.
-- Every image attachment path (folder lookup aside) now funnels through one store action, `registerImages`, which creates blob URLs outside the state updater and revokes a replaced URL when no other reference still uses it.
+- Every image attachment path (folder lookup aside) now funnels through one store action, `registerMedia`, which creates blob URLs outside the state updater and revokes a replaced URL when no other reference still uses it.
 - Folder-scoped image blob URLs are now released with the folder: switching or closing the workspace directory revokes every URL cached for the previous handle instead of holding them for the whole session.
 
 ### Changed

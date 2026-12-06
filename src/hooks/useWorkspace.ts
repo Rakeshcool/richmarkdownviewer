@@ -12,7 +12,7 @@ export function useWorkspace() {
     setWorkspaceName,
     setLastWorkspace,
     setRootHandle,
-    registerImages,
+    registerMedia,
     openTab,
     addRecentFile,
     showToast,
@@ -59,7 +59,7 @@ export function useWorkspace() {
     }
 
     if (result.success && result.imageFiles && result.imageFiles.length > 0) {
-      registerImages(result.imageFiles.map((file) => ({ file })));
+      registerMedia(result.imageFiles.map((file) => ({ file })));
       if (!result.files || result.files.length === 0) {
         showToast(
           `Added ${result.imageFiles.length} image${result.imageFiles.length === 1 ? '' : 's'}`
@@ -101,7 +101,7 @@ export function useWorkspace() {
     setWorkspaceName,
     setLastWorkspace,
     setRootHandle,
-    registerImages,
+    registerMedia,
     openTab,
     addRecentFile,
     showToast,
