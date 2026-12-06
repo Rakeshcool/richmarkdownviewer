@@ -13,13 +13,15 @@ All notable changes to Markdown Browser are recorded here, newest first. Entries
 - Dropped the script/iframe/object/embed regex preprocessing from the renderer; `rehype-sanitize` already removes those nodes, and the inline HTML tests cover it.
 - Video support: `![clip](demo.mp4)` (or any `.webm`, `.mov`, `.ogv`, `.mkv`, `.m4v`) renders as an inline player with controls, using the same folder, desktop-path, drag-drop and pick-file resolution as images.
 
+### Fixed
+
+- Export as HTML now inlines local media: `blob:` and desktop asset URLs on `img`, `video`, `source` and `video poster` are fetched and rewritten as data URLs, so the saved file shows images and plays videos instead of showing broken sources.
+
 ### Changed
 
 - In the desktop app, Open File now uses the native single-file dialog and keeps the document's absolute path, so relative images resolve through the asset protocol without opening a folder or picking each image. Browser opening paths are unchanged.
 - Every image attachment path (folder lookup aside) now funnels through one store action, `registerMedia`, which creates blob URLs outside the state updater and revokes a replaced URL when no other reference still uses it.
 - Folder-scoped image blob URLs are now released with the folder: switching or closing the workspace directory revokes every URL cached for the previous handle instead of holding them for the whole session.
-
-### Changed
 
 - Added this changelog and exempted `changelog.md` (alongside `README.md`) from the Markdown ignore rule so it can be committed.
 

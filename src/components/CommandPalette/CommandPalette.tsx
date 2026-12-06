@@ -83,12 +83,13 @@ export function CommandPalette() {
           label: `Export "${activeTab.document.name}" as HTML`,
           run: () => {
             const html = getRenderedHtml();
-            if (html) {
-              exportDocumentAsHtml(activeTab.document.name, html);
-              s.showToast('Exported HTML');
-            } else {
+            if (!html) {
               s.showToast('Nothing rendered to export');
+              return;
             }
+            void exportDocumentAsHtml(activeTab.document.name, html)
+              .then(() => s.showToast('Exported HTML'))
+              .catch(() => s.showToast('Export failed'));
           },
         },
         { id: 'print', label: 'Print / Save as PDF…', hint: 'Ctrl+P in print dialog', run: printCurrentDocument },

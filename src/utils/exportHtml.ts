@@ -12,11 +12,58 @@ const EXPORT_CSS = `
   :not(pre) > code { background: #f0f1f3; padding: 2px 5px; border-radius: 4px; font-size: 0.9em; }
   blockquote { border-left: 4px solid #d0d7de; margin: 0; padding: 0 1em; color: #57606a; }
   table { border-collapse: collapse; } th, td { border: 1px solid #d0d7de; padding: 6px 13px; }
-  img { max-width: 100%; }
+  img, video { max-width: 100%; border-radius: 8px; }
+  video { background: #000; }
   a { color: #0969da; }
 `;
 
-export function exportDocumentAsHtml(title: string, contentHtml: string): void {
+function readAsDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+function isLocalMediaUrl(url: string): boolean {
+  return (
+    url.startsWith('blob:') ||
+    url.startsWith('asset:') ||
+    url.includes('asset.localhost')
+  );
+}
+
+async function toDataUrl(url: string): Promise<string | null> {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) return null;
+    return await readAsDataUrl(await response.blob());
+  } catch {
+    return null;
+  }
+}
+
+export async function inlineMediaSources(html: string): Promise<string> {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const elements = Array.from(doc.body.querySelectorAll('img, video, source'));
+
+  await Promise.all(
+    elements.map(async (element) => {
+      for (const attribute of ['src', 'poster']) {
+        const value = element.getAttribute(attribute);
+        if (!value || !isLocalMediaUrl(value)) continue;
+        const dataUrl = await toDataUrl(value);
+        if (dataUrl) element.setAttribute(attribute, dataUrl);
+      }
+    })
+  );
+
+  return doc.body.innerHTML;
+}
+
+export async function exportDocumentAsHtml(title: string, contentHtml: string): Promise<void> {
+  const inlinedHtml = await inlineMediaSources(contentHtml);
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -28,7 +75,7 @@ export function exportDocumentAsHtml(title: string, contentHtml: string): void {
 </head>
 <body>
 <article>
-${contentHtml}
+${inlinedHtml}
 </article>
 </body>
 </html>`;

@@ -128,12 +128,13 @@ export function TopBar() {
   const handleExport = useCallback(() => {
     if (!activeTab) return;
     const html = getRenderedHtml();
-    if (html) {
-      exportDocumentAsHtml(activeTab.document.name, html);
-      showToast('Exported as HTML');
-    } else {
+    if (!html) {
       showToast('Open the file in reading mode to export');
+      return;
     }
+    void exportDocumentAsHtml(activeTab.document.name, html)
+      .then(() => showToast('Exported as HTML'))
+      .catch(() => showToast('Export failed'));
   }, [activeTab, showToast]);
 
   const handleBookmarkToggle = useCallback(() => {
