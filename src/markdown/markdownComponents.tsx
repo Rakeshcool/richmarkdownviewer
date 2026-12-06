@@ -33,11 +33,14 @@ export const markdownComponents: Components = {
       </code>
     );
   },
-  img: ({ src, alt, title }) => {
+  img: ({ src, alt, title, width, height }) => {
     if (typeof src === 'string' && isVideoFile(cleanMediaSrc(src))) {
       return <Video src={src} alt={alt} title={title} />;
     }
-    return <Image src={src} alt={alt} title={title} />;
+    return <Image src={src} alt={alt} title={title} width={width} height={height} />;
+  },
+  video: ({ src }) => {
+    return <Video src={typeof src === 'string' ? src : undefined} />;
   },
   table: ({ children }) => {
     return (

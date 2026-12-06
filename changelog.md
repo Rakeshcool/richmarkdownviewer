@@ -9,6 +9,8 @@ All notable changes to Markdown Browser are recorded here, newest first. Entries
 - Local image support: relative and absolute image paths in a Markdown document now render from the opened folder in the browser and from disk in the desktop app, with a clear fallback card when the image cannot be reached.
 - Images no longer require an open folder: the fallback card can pick an image file directly, and dropped image files are registered by file name so matching `![](...)` references render without a workspace.
 - Open File accepts Markdown and image files in a single selection and binds each image to its references by file name, so a document shows its pictures without opening a folder.
+- Inline HTML in Markdown is now parsed and sanitized, so `<p align="center"><img src="docs/logo.webp" width="300"></p>` renders through the image component instead of showing as literal text; image `width`/`height` and paragraph `align` are honoured and a raw `video` tag renders the player.
+- Dropped the script/iframe/object/embed regex preprocessing from the renderer; `rehype-sanitize` already removes those nodes, and the inline HTML tests cover it.
 - Video support: `![clip](demo.mp4)` (or any `.webm`, `.mov`, `.ogv`, `.mkv`, `.m4v`) renders as an inline player with controls, using the same folder, desktop-path, drag-drop and pick-file resolution as images.
 
 ### Changed

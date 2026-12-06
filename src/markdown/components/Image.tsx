@@ -6,9 +6,11 @@ interface ImageProps {
   src?: string;
   alt?: string;
   title?: string;
+  width?: string | number;
+  height?: string | number;
 }
 
-export function Image({ src, alt, title }: ImageProps) {
+export function Image({ src, alt, title, width, height }: ImageProps) {
   const documentPath = useAppStore(
     (s) => s.tabs.find((t) => t.id === s.activeTabId)?.document.path ?? ''
   );
@@ -139,6 +141,8 @@ export function Image({ src, alt, title }: ImageProps) {
       src={resolvedSrc}
       alt={alt || ''}
       title={title}
+      width={width}
+      height={height}
       onError={() => setFailed(true)}
       style={{
         maxWidth: '100%',
